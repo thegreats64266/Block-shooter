@@ -1,0 +1,251 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Crosshair Block Shooter - Full Edition</title>
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <canvas id="game"></canvas>
+
+  <!-- Main Menu Overlay -->
+  <div id="main-menu" class="open">
+    <div class="menu-box">
+      <h1 class="menu-title">CROSSHAIR BLOCK SHOOTER</h1>
+      <p class="menu-sub">Pick a mode, set a room code for multiplayer tabs/windows, and launch when ready.</p>
+
+      <!-- GitHub Account Login Bar -->
+      <div class="gh-auth-box">
+        <div id="gh-logged-out" class="gh-row">
+          <input type="text" id="gh-username-input" maxlength="39" placeholder="GitHub username" />
+          <button class="owner-btn" onclick="loginWithGitHub()">Sign in with GitHub</button>
+        </div>
+        <div id="gh-logged-in" class="gh-row" style="display:none;">
+          <div style="display:flex; align-items:center; gap:8px;">
+            <img id="gh-avatar" alt="" style="width:26px; height:26px; border-radius:50%; display:none;" />
+            <span id="gh-user-label" style="font-size:13px; font-weight:bold; color:#00f5d4;"></span>
+          </div>
+          <button class="owner-btn" onclick="logoutGitHub()">Log Out</button>
+        </div>
+      </div>
+
+      <div class="menu-row">
+        <label>Player Name</label>
+        <input type="text" id="menu-player-name" maxlength="16" placeholder="Player" />
+      </div>
+
+      <div class="menu-row">
+        <label>Room Code (Battle Royale &amp; Team Mode)</label>
+        <input type="text" id="menu-room-code" maxlength="12" value="ARENA1" placeholder="ARENA1" />
+      </div>
+
+      <div class="menu-modes">
+        <button class="mode-btn primary" onclick="startSelectedMode('solo')">
+          <strong>Solo Run</strong>
+          <span>Endless survival, Field Armory &amp; Skill Tree</span>
+        </button>
+        <button class="mode-btn br" onclick="startSelectedMode('royale')">
+          <strong>Battle Royale</strong>
+          <span>90s race to #1 on the live leaderboard - highest wins</span>
+        </button>
+        <button class="mode-btn team" onclick="startSelectedMode('team')">
+          <strong>Team Mode (2+ Players)</strong>
+          <span>Shared arena &amp; shared block destruction across players</span>
+        </button>
+      </div>
+
+      <div id="menu-owner-row" class="menu-owner-bar">
+        <span id="owner-status-text">Dev Mode: Permanent on Owner PC</span>
+        <button class="owner-btn" id="owner-bind-btn" onclick="bindOwnerDevice()">Bind This PC Permanently</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Live Multiplayer Leaderboard -->
+  <div id="mp-board">
+    <div class="mp-board-head">
+      <span id="mp-mode-badge">SOLO</span>
+      <span id="mp-timer">01:30</span>
+    </div>
+    <div id="mp-room-label">Room: ARENA1</div>
+    <div id="mp-rows"></div>
+    <button class="mp-menu-btn" onclick="returnToMenu()">Menu</button>
+  </div>
+
+  <!-- Match End Banner (Battle Royale / Team Mode) -->
+  <div id="match-result">
+    <div class="result-box">
+      <h2 id="result-title">MATCH COMPLETE</h2>
+      <p id="result-subtitle"></p>
+      <div id="result-standings"></div>
+      <div class="result-actions">
+        <button class="play-again-btn" onclick="rematchCurrentMode()">Play Again</button>
+        <button class="close-btn" onclick="returnToMenu()">Main Menu</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Secret Dev Mode Panel (Permanent on Owner PC, Survives Logout) -->
+  <div id="dev-panel">
+    <h3>
+      <span>DEV MODE ACTIVE</span>
+      <span style="font-size:11px; color:#aaa;">[H] Hide</span>
+    </h3>
+    <button class="dev-btn active" id="dev-god-btn" onclick="toggleDevGod()">God Mode (Inf Lives): ON</button>
+    <button class="dev-btn" id="dev-auto-btn" onclick="toggleDevAutoAim()">Auto-Aim &amp; Shoot: OFF</button>
+    <button class="dev-btn" onclick="devMaxAll()">Max All Skills &amp; Armory</button>
+    <button class="dev-btn" onclick="devNuke()">Clear Screen</button>
+    <button class="dev-btn" onclick="devOpenTree()">Open Skill Tree Now</button>
+    <button class="dev-btn" onclick="resetSavedProgress()">Reset Saved Progress</button>
+
+    <div class="dev-slider-group">
+      <div class="dev-slider-row">
+        <label>Crosshair Size (1 - Infinity)</label>
+        <div style="display:flex; gap:5px;">
+          <input type="text" id="dev-input-chsize" placeholder="e.g. 50 or Infinity"
+            style="flex:1; padding:6px 8px; background:#141822; color:#ffd166; border:1px solid #45526e; border-radius:6px; font-size:13px; font-weight:bold;"
+            oninput="setDevCrosshairSize(this.value)" />
+          <button style="padding:6px 9px; background:#3a3118; color:#ffd166; border:1px solid #ffd166; border-radius:6px; font-weight:bold; cursor:pointer;"
+            onclick="document.getElementById('dev-input-chsize').value='Infinity'; setDevCrosshairSize('Infinity');">&#8734;</button>
+        </div>
+      </div>
+
+      <div class="dev-slider-row">
+        <label>Auto-Aim Speed <span id="dev-val-aim">0.50 (Fast)</span></label>
+        <input type="range" id="dev-slider-aim" min="0.05" max="1.00" step="0.05" value="0.50" oninput="updateDevSliders()" />
+      </div>
+      <div class="dev-slider-row">
+        <label>Max Blocks on Screen <span id="dev-val-max">20</span></label>
+        <input type="range" id="dev-slider-max" min="1" max="100" value="20" oninput="updateDevSliders()" />
+      </div>
+      <div class="dev-slider-row">
+        <label>Block Size <span id="dev-val-size">140px</span></label>
+        <input type="range" id="dev-slider-size" min="30" max="300" value="140" oninput="updateDevSliders()" />
+      </div>
+      <div class="dev-slider-row">
+        <label>Block Speed <span id="dev-val-speed">1.0x</span></label>
+        <input type="range" id="dev-slider-speed" min="0.2" max="5.0" step="0.1" value="1.0" oninput="updateDevSliders()" />
+      </div>
+      <button class="dev-btn" style="text-align:center; margin-top:4px;" onclick="resetDevSettings()">Reset Dev Settings</button>
+    </div>
+  </div>
+
+  <!-- Music, SFX & Reticle Customizer Bar -->
+  <div id="custom-bar">
+    <div style="display:flex; align-items:center; gap:6px;">
+      <button id="music-toggle-btn" onclick="toggleMusic()">&#9654; Play</button>
+      <button id="sfx-toggle-btn" onclick="toggleSfx()">SFX: ON</button>
+      <button id="music-prev-btn" onclick="prevTrack()" style="display:none;">&#9198;</button>
+      <span id="music-track-label">Track 1 / 1</span>
+      <button id="music-next-btn" onclick="nextTrack()" style="display:none;">&#9197;</button>
+      <label id="music-upload-btn" style="display:none;">
+        + Own Music
+        <input type="file" accept="audio/*" multiple style="display:none;" onchange="loadCustomMusic(this.files)" />
+      </label>
+    </div>
+
+    <div id="ui-ch-color" style="display:none; align-items:center; gap:6px; border-left:1px solid #35415a; padding-left:10px;">
+      <span style="font-size:12px; color:#aaa; font-weight:bold;">Color:</span>
+      <button class="swatch-btn" onclick="setChColor('#00f5d4')" style="background:#00f5d4;"></button>
+      <button class="swatch-btn" onclick="setChColor('#ff0055')" style="background:#ff0055;"></button>
+      <button class="swatch-btn" onclick="setChColor('#ffd166')" style="background:#ffd166;"></button>
+      <button class="swatch-btn" onclick="setChColor('#a855f7')" style="background:#a855f7;"></button>
+      <button class="swatch-btn" onclick="setChColor('#38bdf8')" style="background:#38bdf8;"></button>
+      <button class="swatch-btn" onclick="setChColor('#4ade80')" style="background:#4ade80;"></button>
+      <button class="swatch-btn" onclick="setChColor('#ffffff')" style="background:#ffffff; border-color:#888;"></button>
+      <button onclick="setChColor('rainbow')" class="rgb-btn">RGB</button>
+    </div>
+
+    <div id="ui-ch-shape" style="display:none; align-items:center; gap:5px; border-left:1px solid #35415a; padding-left:10px;">
+      <span style="font-size:12px; color:#aaa; font-weight:bold;">Style:</span>
+      <select id="ch-shape-select" onchange="chShape=this.value">
+        <option value="ring">Classic Ring</option>
+        <option value="plus">Precision Plus</option>
+        <option value="diamond">Diamond</option>
+        <option value="x">Target X</option>
+        <option value="dot">Minimal Dot</option>
+      </select>
+    </div>
+  </div>
+
+  <!-- Temporary Mid-Run Shop -->
+  <div id="run-shop">
+    <div class="shop-box">
+      <div class="shop-header">
+        <h2>FIELD ARMORY</h2>
+        <span id="shop-cash" style="font-weight:bold; color:#00f5d4;">Cash: $0</span>
+      </div>
+      <div class="shop-sub">Temporary boosts for this run only - resets when you die.</div>
+
+      <div class="upgrade-item">
+        <div class="upgrade-info">
+          <h4>Overcharge Blast <span id="run-lvl-blast">(0/4)</span></h4>
+          <p>+8px temporary impact radius this run</p>
+        </div>
+        <button class="buy-btn" id="btn-run-blast" onclick="buyRunItem('blast')">$8</button>
+      </div>
+
+      <div class="upgrade-item">
+        <div class="upgrade-info">
+          <h4>Turbo Servo <span id="run-lvl-lag">(0/4)</span></h4>
+          <p>Faster reticle tracking for this run</p>
+        </div>
+        <button class="buy-btn" id="btn-run-lag" onclick="buyRunItem('lag')">$8</button>
+      </div>
+
+      <div class="upgrade-item">
+        <div class="upgrade-info">
+          <h4>Temp Split-Shot <span id="run-lvl-multi">(0/2)</span></h4>
+          <p>+1 extra spread reticle for this run</p>
+        </div>
+        <button class="buy-btn" id="btn-run-multi" onclick="buyRunItem('multi')">$14</button>
+      </div>
+
+      <div class="upgrade-item">
+        <div class="upgrade-info">
+          <h4>Field Repair</h4>
+          <p>Restore +1 life right now</p>
+        </div>
+        <button class="buy-btn" id="btn-run-life" onclick="buyRunItem('life')">$12</button>
+      </div>
+
+      <button class="close-btn" onclick="toggleRunShop()">Resume Run (U)</button>
+    </div>
+  </div>
+
+  <!-- Fullscreen Post-Death Constellation Skill Tree -->
+  <div id="skill-tree-screen">
+    <div class="tree-viewport" id="tree-viewport">
+      <div id="tree-world">
+        <svg id="tree-lines" width="2800" height="1900"></svg>
+      </div>
+    </div>
+
+    <div class="tree-topbar">
+      <h1>RUN OVER - PERMANENT SKILL TREE</h1>
+      <div class="tree-stats">
+        Run Points: <strong id="final-score" style="color:#fff;">0</strong>
+        &nbsp;&nbsp;|&nbsp;&nbsp;
+        Available Dots: <span id="tree-dots">0</span> <small style="color:#888;">(10 pts = 1 Dot)</small>
+      </div>
+    </div>
+
+    <div class="tree-bottombar">
+      <div class="tree-hint">Scroll Wheel or +/- to Zoom  &bull;  Click &amp; Drag to Pan</div>
+      <div style="display:flex; gap:10px; pointer-events:auto;">
+        <button class="zoom-btn" onclick="returnToMenu()">Main Menu</button>
+        <button class="play-again-btn" onclick="startNewRun()">Play Again (Space / Enter)</button>
+      </div>
+      <div class="zoom-controls">
+        <button class="zoom-btn" onclick="zoomTree(-0.15)">&minus;</button>
+        <span id="zoom-readout">65%</span>
+        <button class="zoom-btn" onclick="zoomTree(0.15)">+</button>
+        <button class="zoom-btn" onclick="resetTreeView()">Center</button>
+      </div>
+    </div>
+  </div>
+
+  <script src="script.js"></script>
+</body>
+</html>
