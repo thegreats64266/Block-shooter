@@ -711,3 +711,29 @@ button.buy-btn:disabled {
 .node.locked .cost-tag {
   color: #7c8599;
 }
+
+.tip-bar {
+  margin-top: 14px;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  padding: 10px 12px;
+  background: #131824;
+  border: 1px solid #35415a;
+  border-radius: 8px;
+  font-size: 13px;
+  color: #cbd5e1;
+}
+.tip-link {
+  color: #111;
+  background: #00f5d4;
+  border-radius: 6px;
+  padding: 7px 10px;
+  font-size: 12px;
+  font-weight: bold;
+  text-decoration: none;
+}
+.tip-link:hover {
+  filter: brightness(1.12);
+}
