@@ -71,5 +71,6 @@ Each upgrade increases that node's Dot cost by +1.
 - **Particles & Feedback:** Colored square shatter bursts (capped at 140 active particles), expanding shot rings, floating cash/Dot popups, and a 10-pip Dot progress bar on the top HUD.
 
 ## Support the Game
-Crosshair Block Shooter is free to play. If you want to support updates, you can [leave an optional tip on Ko-fi](https://ko-fi.com/thegreats_tipping).
+Crosshair Block Shooter is free to play. If you want to support updates, you can leave an optional tip on Ko-fi.
 
+[![ko-fi](https://ko-fi.com/img/githubbutton_sm.svg)](https://ko-fi.com/M1H22CHVEF)
