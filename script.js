@@ -249,6 +249,34 @@ function resetSavedProgress() {
   if (gameOver) renderSkillTree();
 }
 
+const skillBaseCosts = {
+  core: 1, chcolor: 1, chcustom: 2, music: 1, musicplus: 2,
+  blast: 1, multi: 2, shockwave: 2, cluster: 3, ricochet: 3, megablast: 3,
+  life: 2, secondwind: 3, bounty: 2, startcash: 3, specials: 2,
+  chill: 1, slowmo: 2, quickcool: 2, deepfreeze: 3, hyperdrive: 3
+};
+
+function respecSkillTree() {
+  if (!gameOver || dev.unlocked) return;
+
+  let refund = 0;
+  for (const key in skillNodes) {
+    const node = skillNodes[key];
+    const baseCost = skillBaseCosts[key];
+    for (let level = 0; level < node.level; level++) {
+      refund += baseCost + level;
+    }
+    node.level = 0;
+    node.cost = baseCost;
+  }
+
+  dots += refund;
+  applyAllStats();
+  refreshCustomHUD();
+  saveProgress();
+  renderSkillTree();
+}
+
 function setDevCrosshairSize(raw) {
   if (!isOwnerComputer()) return;
   const clean = String(raw).trim().toLowerCase();
