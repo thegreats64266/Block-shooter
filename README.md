@@ -1,3 +1,7 @@
+# Hello, I'm a Student!
+
+I like to make games and experiment with ideas. I am sharing my projects so others can play, learn from, and help improve them. Tips, feedback, and suggestions are always appreciated. Thank you!
+
 # Block Shooter
 
 A static browser arcade shooter built with plain `index.html`, `styles.css`, and `script.js` (no framework or build step). Shoot falling blocks with a momentum-lagging crosshair, chain combos, spend mid-run cash in the Field Armory, and spend permanent Dots inside a zoomable 21-node constellation Skill Tree.
