@@ -1087,7 +1087,7 @@ function renderSkillTree() {
     if (!node.parent) continue;
     const parent = skillNodes[node.parent];
 
-    const line = document.createElementNS("http://w3.org", "line");
+    const line = document.createElementNS("http://www.w3.org/2000/svg", "line");
     line.setAttribute("x1", parent.x);
     line.setAttribute("y1", parent.y);
     line.setAttribute("x2", node.x);
@@ -1788,6 +1788,11 @@ window.CBS_DEV = {
   refs: { blocks, shots, particles, popups, crosshair, skillNodes, runUpgrades },
   actions: { applyAllStats, refreshCustomHUD, updateRunShopUI, renderSkillTree, triggerGameOver, spawnBurst }
 };
+
+const localDevScript = document.createElement("script");
+localDevScript.src = "./dev-addon.js";
+localDevScript.onerror = () => {};
+document.body.appendChild(localDevScript);
 
 function loop() {
   update();
