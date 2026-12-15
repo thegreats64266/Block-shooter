@@ -69,3 +69,7 @@ Each upgrade increases that node's Dot cost by +1.
 - **Web Audio Music Engine:** Procedural kick drum, filtered noise hi-hat, sawtooth bassline, and lead synth across 6 scales, 4 drum patterns, and 5 melody rhythms, plus local audio file playback.
 - **Synthesized SFX & Mute Toggle:** Separate SFX: ON/OFF toggle for shot, hit, bomb detonation, and Dot pickup sounds.
 - **Particles & Feedback:** Colored square shatter bursts (capped at 140 active particles), expanding shot rings, floating cash/Dot popups, and a 10-pip Dot progress bar on the top HUD.
+
+## Support the Game
+Crosshair Block Shooter is free to play. If you want to support updates, you can [leave an optional tip on Ko-fi](https://ko-fi.com/thegreats_tipping).
+
