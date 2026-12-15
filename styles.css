@@ -134,6 +134,29 @@ canvas {
   transform: translateY(-1px);
   filter: brightness(1.12);
 }
+.tip-bar {
+  margin-top: 14px;
+  padding-top: 12px;
+  border-top: 1px solid #2e384f;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  font-size: 12.5px;
+  color: #9aa6be;
+}
+.tip-link {
+  padding: 6px 12px;
+  border-radius: 6px;
+  border: 1px solid #ffd166;
+  background: #232b3b;
+  color: #ffd166;
+  font-size: 12px;
+  font-weight: bold;
+  text-decoration: none;
+}
+.tip-link:hover {
+  background: #3a3118;
+}
 .menu-owner-bar {
   margin-top: 16px;
   padding-top: 12px;
@@ -710,30 +733,4 @@ button.buy-btn:disabled {
 }
 .node.locked .cost-tag {
   color: #7c8599;
-}
-
-.tip-bar {
-  margin-top: 14px;
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  gap: 12px;
-  padding: 10px 12px;
-  background: #131824;
-  border: 1px solid #35415a;
-  border-radius: 8px;
-  font-size: 13px;
-  color: #cbd5e1;
-}
-.tip-link {
-  color: #111;
-  background: #00f5d4;
-  border-radius: 6px;
-  padding: 7px 10px;
-  font-size: 12px;
-  font-weight: bold;
-  text-decoration: none;
-}
-.tip-link:hover {
-  filter: brightness(1.12);
 }
