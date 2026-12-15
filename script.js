@@ -249,34 +249,6 @@ function resetSavedProgress() {
   if (gameOver) renderSkillTree();
 }
 
-const skillBaseCosts = {
-  core: 1, chcolor: 1, chcustom: 2, music: 1, musicplus: 2,
-  blast: 1, multi: 2, shockwave: 2, cluster: 3, ricochet: 3, megablast: 3,
-  life: 2, secondwind: 3, bounty: 2, startcash: 3, specials: 2,
-  chill: 1, slowmo: 2, quickcool: 2, deepfreeze: 3, hyperdrive: 3
-};
-
-function respecSkillTree() {
-  if (!gameOver || dev.unlocked) return;
-
-  let refund = 0;
-  for (const key in skillNodes) {
-    const node = skillNodes[key];
-    const baseCost = skillBaseCosts[key];
-    for (let level = 0; level < node.level; level++) {
-      refund += baseCost + level;
-    }
-    node.level = 0;
-    node.cost = baseCost;
-  }
-
-  dots += refund;
-  applyAllStats();
-  refreshCustomHUD();
-  saveProgress();
-  renderSkillTree();
-}
-
 function setDevCrosshairSize(raw) {
   if (!isOwnerComputer()) return;
   const clean = String(raw).trim().toLowerCase();
@@ -1074,6 +1046,34 @@ function isNodeUnlocked(node) {
   return skillNodes[node.parent].level > 0;
 }
 
+function getNodeBaseCost(key) {
+  const baseCosts = {
+    core: 1, chcolor: 1, chcustom: 2, music: 1, musicplus: 2,
+    blast: 1, multi: 2, shockwave: 2, cluster: 3, ricochet: 3, megablast: 3,
+    life: 2, secondwind: 3, bounty: 2, startcash: 3, specials: 2,
+    chill: 1, slowmo: 2, quickcool: 2, deepfreeze: 3, hyperdrive: 3
+  };
+  return baseCosts[key] || 1;
+}
+
+function respecSkillTree() {
+  let refund = 0;
+  for (const key in skillNodes) {
+    const node = skillNodes[key];
+    const base = getNodeBaseCost(key);
+    for (let lvl = 0; lvl < node.level; lvl++) {
+      refund += base + lvl;
+    }
+    node.level = 0;
+    node.cost = base;
+  }
+  dots += refund;
+  saveProgress();
+  applyAllStats();
+  refreshCustomHUD();
+  renderSkillTree();
+}
+
 function renderSkillTree() {
   document.getElementById("final-score").textContent = dev.unlocked ? "∞" : score;
   document.getElementById("tree-dots").textContent = dev.unlocked ? "∞" : dots;
@@ -1087,7 +1087,7 @@ function renderSkillTree() {
     if (!node.parent) continue;
     const parent = skillNodes[node.parent];
 
-    const line = document.createElementNS("http://www.w3.org/2000/svg", "line");
+    const line = document.createElementNS("http://w3.org", "line");
     line.setAttribute("x1", parent.x);
     line.setAttribute("y1", parent.y);
     line.setAttribute("x2", node.x);
@@ -1771,6 +1771,23 @@ if (roomInputInit) roomInputInit.value = roomCode;
 updateOwnerUI();
 applyAllStats();
 refreshCustomHUD();
+
+window.CBS_DEV = {
+  getState: () => ({
+    score, highScore, runCash, totalPoints, dots, lives,
+    gameOver, shopOpen, inMenu, gameMode
+  }),
+  patchState: (next) => {
+    if ("score" in next) score = next.score;
+    if ("highScore" in next) highScore = next.highScore;
+    if ("runCash" in next) runCash = next.runCash;
+    if ("totalPoints" in next) totalPoints = next.totalPoints;
+    if ("dots" in next) dots = next.dots;
+    if ("lives" in next) lives = next.lives;
+  },
+  refs: { blocks, shots, particles, popups, crosshair, skillNodes, runUpgrades },
+  actions: { applyAllStats, refreshCustomHUD, updateRunShopUI, renderSkillTree, triggerGameOver, spawnBurst }
+};
 
 function loop() {
   update();
