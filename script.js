@@ -2455,6 +2455,70 @@ document.body.appendChild(localCoOwnerScript);
   }, 120);
 })();
 
+(() => {
+  if (window.__CBS_DEV_BANNERS__) return;
+  window.__CBS_DEV_BANNERS__ = true;
+
+  const banner = document.createElement("div");
+  banner.id = "cbs-role-banner";
+  banner.style.cssText =
+    "display:none;position:fixed;top:14px;left:50%;transform:translateX(-50%);" +
+    "padding:6px 18px;border-radius:999px;font:bold 13px sans-serif;" +
+    "letter-spacing:1.2px;z-index:9400;pointer-events:none;white-space:nowrap;";
+  document.body.appendChild(banner);
+
+  window.__CBS_UPDATE_ROLE_BANNER__ = () => {
+    const isDev = Boolean(document.getElementById("cbs-private-dev"));
+    const pass = window.CBS_COOWNER?.getPass?.() || { status: "unrequested" };
+    const isCoDev = Boolean(window.CBS_COOWNER?.isActive?.());
+    const wasExpired = window.CBS_COOWNER_KEY === true && pass.status === "expired";
+
+    if (isDev) {
+      banner.style.display = "block";
+      banner.textContent = "The DEV";
+      banner.style.background = "rgba(18,22,32,0.95)";
+      banner.style.border = "2px solid #ffd166";
+      banner.style.color = "#ffd166";
+    } else if (isCoDev) {
+      banner.style.display = "block";
+      banner.textContent = "The Co DEV";
+      banner.style.background = "rgba(18,22,32,0.95)";
+      banner.style.border = "2px solid #00f5d4";
+      banner.style.color = "#00f5d4";
+    } else if (wasExpired) {
+      banner.style.display = "block";
+      banner.textContent = "Former Co DEV";
+      banner.style.background = "rgba(18,22,32,0.92)";
+      banner.style.border = "2px solid #94a3b8";
+      banner.style.color = "#cbd5e1";
+    } else {
+      banner.style.display = "none";
+    }
+  };
+})();
+
+(() => {
+  if (window.__CBS_DEV_BANNERS_LOOP__) return;
+  window.__CBS_DEV_BANNERS_LOOP__ = true;
+
+  if (typeof window.__CBS_UPDATE_ROLE_BANNER__ === "function") {
+    window.__CBS_UPDATE_ROLE_BANNER__();
+  }
+
+  setInterval(() => {
+    if (typeof window.__CBS_UPDATE_ROLE_BANNER__ === "function") {
+      window.__CBS_UPDATE_ROLE_BANNER__();
+    }
+
+    const card = document.getElementById("cbs-coowner-card");
+    const pass = window.CBS_COOWNER?.getPass?.();
+    if (card && window.CBS_COOWNER_KEY === true && pass && pass.status === "expired") {
+      card.innerHTML =
+        `<div style="color:#cbd5e1;font-weight:bold;">Former Co DEV</div>`;
+    }
+  }, 300);
+})();
+
 function loop() {
   update();
   draw();
