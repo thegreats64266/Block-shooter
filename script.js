@@ -1772,6 +1772,8 @@ updateOwnerUI();
 applyAllStats();
 refreshCustomHUD();
 
+window.CBS_DLC_OWNED = false;
+
 window.CBS_DEV = {
   getState: () => ({
     score, highScore, runCash, totalPoints, dots, lives,
@@ -1788,6 +1790,280 @@ window.CBS_DEV = {
   refs: { blocks, shots, particles, popups, crosshair, skillNodes, runUpgrades },
   actions: { applyAllStats, refreshCustomHUD, updateRunShopUI, renderSkillTree, triggerGameOver, spawnBurst }
 };
+
+(() => {
+  if (window.__CBS_DLC_RUNTIME__) return;
+  window.__CBS_DLC_RUNTIME__ = true;
+
+  const api = window.CBS_DEV;
+  const { blocks, shots, particles, popups, skillNodes } = api.refs;
+
+  const dlcState = {
+    guestPassActive: false,
+    hostLastSeen: 0,
+    theme: "slate",
+    freezeTimer: 0,
+    channel: null,
+    activeRoom: ""
+  };
+
+  const DLC_NODE_DEFS = {
+    dlc_prism: {
+      id: "dlc_prism",
+      name: "Prism Luck [DLC]",
+      desc: "Boosts how often Prism, Freeze, and Magnet blocks drop.",
+      x: 1020,
+      y: 1640,
+      level: 0,
+      max: 3,
+      cost: 2,
+      parent: "specials"
+    },
+    dlc_cryo: {
+      id: "dlc_cryo",
+      name: "Cryo Echo [DLC]",
+      desc: "Extends the free slow-motion pulse from Freeze blocks.",
+      x: 1400,
+      y: 1640,
+      level: 0,
+      max: 3,
+      cost: 2,
+      parent: "specials"
+    },
+    dlc_greed: {
+      id: "dlc_greed",
+      name: "Overdrive Greed [DLC]",
+      desc: "Grants +$2 bonus Armory cash whenever a DLC block breaks.",
+      x: 1780,
+      y: 1640,
+      level: 0,
+      max: 3,
+      cost: 3,
+      parent: "bounty"
+    }
+  };
+
+  function isOwned() {
+    return window.CBS_DLC_OWNED === true;
+  }
+
+  function isDlcAllowedNow() {
+    const st = api.getState();
+    if (st.gameMode === "royale") return false;
+    if (st.gameMode === "team") return isOwned() || dlcState.guestPassActive;
+    return isOwned();
+  }
+
+  function syncDlcNodesAndUi() {
+    const active = isDlcAllowedNow();
+    for (const key in DLC_NODE_DEFS) {
+      if (active && !skillNodes[key]) {
+        skillNodes[key] = { ...DLC_NODE_DEFS[key] };
+      } else if (!active && skillNodes[key]) {
+        delete skillNodes[key];
+      }
+    }
+
+    const shapeSelect = document.getElementById("ch-shape-select");
+    if (shapeSelect) {
+      const extras = [
+        ["hex", "Hexagon"],
+        ["star", "Starburst"],
+        ["brackets", "Brackets"],
+        ["pulse", "Pulse Ring"]
+      ];
+      for (const [val, label] of extras) {
+        const existing = [...shapeSelect.options].find((o) => o.value === val);
+        if (active && !existing) {
+          const opt = document.createElement("option");
+          opt.value = val;
+          opt.textContent = isOwned() ? `${label} (DLC)` : `${label} (Team Trial)`;
+          shapeSelect.appendChild(opt);
+        } else if (!active && existing) {
+          existing.remove();
+        }
+      }
+      if (!active && extras.some(([val]) => val === shapeSelect.value)) {
+        shapeSelect.value = "ring";
+      }
+    }
+
+    const themeBtn = document.getElementById("cbs-dlc-theme-btn");
+    if (themeBtn) {
+      themeBtn.style.display = active ? "inline-block" : "none";
+      if (!active) {
+        dlcState.theme = "slate";
+        dlcState.freezeTimer = 0;
+        document.body.style.background = "#14171d";
+      }
+    }
+  }
+
+  function setupThemeButton() {
+    const customBar = document.getElementById("custom-bar");
+    if (!customBar || document.getElementById("cbs-dlc-theme-btn")) return;
+    const themes = ["slate", "sunset", "starfield"];
+    const themeBtn = document.createElement("button");
+    themeBtn.id = "cbs-dlc-theme-btn";
+    themeBtn.textContent = "Arena: Slate";
+    themeBtn.style.cssText =
+      "display:none;background:#262f42;color:#ffd166;border:1px solid #ffd166;" +
+      "border-radius:5px;padding:4px 9px;font-size:12px;font-weight:bold;cursor:pointer;";
+    themeBtn.onclick = () => {
+      if (!isDlcAllowedNow()) return;
+      const next = themes[(themes.indexOf(dlcState.theme) + 1) % themes.length];
+      dlcState.theme = next;
+      themeBtn.textContent = "Arena: " + next[0].toUpperCase() + next.slice(1);
+      document.body.style.background =
+        next === "sunset" ? "#231123" : next === "starfield" ? "#070912" : "#14171d";
+    };
+    customBar.appendChild(themeBtn);
+  }
+
+  function syncTeamChannel() {
+    const st = api.getState();
+    const roomInput = document.getElementById("menu-room-code");
+    const code = (roomInput?.value || "ARENA1").trim().toUpperCase();
+    const wantChannel = !st.inMenu && st.gameMode === "team" && typeof BroadcastChannel !== "undefined";
+
+    if (!wantChannel) {
+      if (dlcState.channel) {
+        if (isOwned()) dlcState.channel.postMessage({ type: "dlc_leave" });
+        dlcState.channel.close();
+        dlcState.channel = null;
+        dlcState.activeRoom = "";
+      }
+      dlcState.guestPassActive = false;
+      return;
+    }
+
+    if (dlcState.activeRoom !== code) {
+      if (dlcState.channel) dlcState.channel.close();
+      dlcState.activeRoom = code;
+      dlcState.channel = new BroadcastChannel("cbs_dlc_" + code);
+      dlcState.channel.onmessage = (e) => {
+        const msg = e.data;
+        if (!msg) return;
+        if (msg.type === "dlc_host_pulse" && !isOwned()) {
+          dlcState.guestPassActive = true;
+          dlcState.hostLastSeen = Date.now();
+          dlcState.theme = msg.theme || "slate";
+          document.body.style.background =
+            dlcState.theme === "sunset" ? "#231123" : dlcState.theme === "starfield" ? "#070912" : "#14171d";
+        } else if (msg.type === "dlc_leave" && !isOwned()) {
+          dlcState.guestPassActive = false;
+        }
+      };
+    }
+
+    if (isOwned() && dlcState.channel) {
+      dlcState.channel.postMessage({ type: "dlc_host_pulse", theme: dlcState.theme });
+    } else if (!isOwned() && dlcState.guestPassActive && Date.now() - dlcState.hostLastSeen > 3500) {
+      dlcState.guestPassActive = false;
+    }
+  }
+
+  window.addEventListener("beforeunload", () => {
+    if (dlcState.channel && isOwned()) {
+      dlcState.channel.postMessage({ type: "dlc_leave" });
+    }
+  });
+
+  const seen = new WeakSet();
+  function upgradeSpawns() {
+    if (!isDlcAllowedNow()) return;
+    const st = api.getState();
+    if (st.inMenu || st.gameOver || st.shopOpen) return;
+
+    const chance = 0.14 + (skillNodes.dlc_prism?.level || 0) * 0.06;
+    for (let i = 0; i < blocks.length; i++) {
+      const b = blocks[i];
+      if (seen.has(b)) continue;
+      seen.add(b);
+      if (b.type === "normal" && Math.random() < chance) {
+        const roll = Math.random();
+        if (roll < 0.34) {
+          b.type = "prism";
+          b.color = "#e879f9";
+        } else if (roll < 0.67) {
+          b.type = "freeze";
+          b.color = "#38bdf8";
+        } else {
+          b.type = "magnet";
+          b.color = "#4ade80";
+        }
+      }
+    }
+  }
+
+  let tracked = [];
+  function watchDestroyed() {
+    if (!isDlcAllowedNow()) {
+      tracked = [];
+      return;
+    }
+    const st = api.getState();
+    if (st.inMenu || st.gameOver) {
+      tracked = [];
+      return;
+    }
+
+    const alive = new Set(blocks);
+    for (let i = 0; i < tracked.length; i++) {
+      const b = tracked[i];
+      if (alive.has(b) || b.y > window.innerHeight / 0.72) continue;
+
+      const cx = b.x + b.size / 2;
+      const cy = b.y + b.size / 2;
+      const greedBonus = (skillNodes.dlc_greed?.level || 0) * 2;
+
+      if (b.type === "prism") {
+        api.patchState({
+          totalPoints: st.totalPoints + 5,
+          runCash: st.runCash + 2 + greedBonus
+        });
+        popups.push({ x: cx, y: cy, text: "PRISM +5 PTS!", life: 55 });
+        api.actions.spawnBurst(cx, cy, "#e879f9");
+      } else if (b.type === "freeze") {
+        dlcState.freezeTimer = 150 + (skillNodes.dlc_cryo?.level || 0) * 60;
+        if (greedBonus > 0) api.patchState({ runCash: st.runCash + greedBonus });
+        popups.push({ x: cx, y: cy, text: "CRYO PULSE!", life: 55 });
+        shots.push({ x: cx, y: cy, radius: 180, hit: true, life: 16 });
+      } else if (b.type === "magnet") {
+        for (let j = 0; j < blocks.length; j++) {
+          blocks[j].x += (cx - (blocks[j].x + blocks[j].size / 2)) * 0.45;
+        }
+        if (greedBonus > 0) api.patchState({ runCash: st.runCash + greedBonus });
+        popups.push({ x: cx, y: cy, text: "MAGNET PULL!", life: 55 });
+        particles.push({ x: cx, y: cy, vx: 0, vy: 0, size: 12, color: "#4ade80", life: 16 });
+      }
+    }
+
+    if (dlcState.freezeTimer > 0) {
+      dlcState.freezeTimer--;
+      for (let i = 0; i < blocks.length; i++) {
+        blocks[i].y -= blocks[i].speed * 0.55;
+      }
+    }
+
+    tracked = blocks.filter((b) => b.type === "prism" || b.type === "freeze" || b.type === "magnet");
+  }
+
+  setupThemeButton();
+  let tick = 0;
+  setInterval(() => {
+    tick++;
+    if (tick % 15 === 0) syncTeamChannel();
+    syncDlcNodesAndUi();
+    upgradeSpawns();
+    watchDestroyed();
+  }, 1000 / 60);
+})();
+
+const localDlcScript = document.createElement("script");
+localDlcScript.src = "./dlc-key.js";
+localDlcScript.onerror = () => {};
+document.body.appendChild(localDlcScript);
 
 const localDevScript = document.createElement("script");
 localDevScript.src = "./dev-addon.js";
