@@ -1,0 +1,49 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Crosshair Block Shooter (Auto-Sync Local)</title>
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <div id="cbs-boot-root"></div>
+  <script>
+    (async () => {
+      const RAW = "https://raw.githubusercontent.com/thegreats64266/Block-shooter/main/";
+      const bust = "?t=" + Date.now();
+
+      async function grab(file) {
+        const res = await fetch(RAW + file + bust, { cache: "no-store" });
+        if (!res.ok) throw new Error("Failed " + file);
+        return res.text();
+      }
+
+      try {
+        const [htmlText, cssText, jsText] = await Promise.all([
+          grab("index.html"),
+          grab("styles.css"),
+          grab("script.js")
+        ]);
+
+        const parsed = new DOMParser().parseFromString(htmlText, "text/html");
+        parsed.querySelectorAll('link[rel="stylesheet"], script').forEach((el) => el.remove());
+
+        document.body.innerHTML = parsed.body.innerHTML;
+
+        const style = document.createElement("style");
+        style.textContent = cssText;
+        document.head.appendChild(style);
+
+        const mainScript = document.createElement("script");
+        mainScript.textContent = jsText;
+        document.body.appendChild(mainScript);
+      } catch (err) {
+        const fallback = document.createElement("script");
+        fallback.src = "script.js";
+        document.body.appendChild(fallback);
+      }
+    })();
+  </script>
+</body>
+</html>
