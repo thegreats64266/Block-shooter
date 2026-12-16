@@ -2115,6 +2115,120 @@ localDevScript.src = "./dev-addon.js";
 localDevScript.onerror = () => {};
 document.body.appendChild(localDevScript);
 
+window.CBS_COOWNER_KEY = false;
+
+(() => {
+  if (window.__CBS_COOWNER_RUNTIME__) return;
+  window.__CBS_COOWNER_RUNTIME__ = true;
+
+  const PASS_KEY = "cbs_coowner_pass_v1";
+  const DAY_MS = 24 * 60 * 60 * 1000;
+
+  function loadPass() {
+    try {
+      const raw = localStorage.getItem(PASS_KEY);
+      if (raw) return JSON.parse(raw);
+    } catch (err) {}
+    return { status: "ready", expiresAt: 0 };
+  }
+
+  function savePass(pass) {
+    try {
+      localStorage.setItem(PASS_KEY, JSON.stringify(pass));
+    } catch (err) {}
+  }
+
+  function formatLeft(ms) {
+    const totalSec = Math.max(0, Math.floor(ms / 1000));
+    const h = String(Math.floor(totalSec / 3600)).padStart(2, "0");
+    const m = String(Math.floor((totalSec % 3600) / 60)).padStart(2, "0");
+    const s = String(totalSec % 60).padStart(2, "0");
+    return `${h}:${m}:${s}`;
+  }
+
+  function isCoOwnerActive() {
+    if (window.CBS_COOWNER_KEY !== true || !window.CBS_DEV) return false;
+    const st = window.CBS_DEV.getState();
+    if (st.gameMode === "royale") return false;
+    const pass = loadPass();
+    return pass.status === "active" && Date.now() < pass.expiresAt;
+  }
+
+  window.CBS_COOWNER = {
+    getPass: loadPass,
+    isActive: isCoOwnerActive,
+    startPass: () => {
+      const pass = loadPass();
+      if (pass.status !== "ready") return pass;
+      const next = { status: "active", expiresAt: Date.now() + DAY_MS };
+      savePass(next);
+      return next;
+    },
+    resetPass: () => {
+      const next = { status: "ready", expiresAt: 0 };
+      savePass(next);
+      return next;
+    },
+    expireNow: () => {
+      const next = { status: "expired", expiresAt: Date.now() - 1000 };
+      savePass(next);
+      return next;
+    }
+  };
+
+  const card = document.createElement("div");
+  card.id = "cbs-coowner-card";
+  card.style.cssText =
+    "display:none;margin-top:12px;padding:10px 12px;border-radius:8px;" +
+    "background:#131824;border:1px solid #ffd166;color:#fff;font-size:12.5px;";
+
+  const menuBox = document.querySelector(".menu-box");
+  if (menuBox) menuBox.appendChild(card);
+
+  let lastView = "";
+  setInterval(() => {
+    if (window.CBS_COOWNER_KEY !== true) {
+      card.style.display = "none";
+      return;
+    }
+
+    const pass = loadPass();
+    if (pass.status === "active" && Date.now() >= pass.expiresAt) {
+      pass.status = "expired";
+      savePass(pass);
+    }
+
+    card.style.display = "block";
+    if (pass.status === "ready" && lastView !== "ready") {
+      lastView = "ready";
+      card.innerHTML =
+        `<div style="display:flex;justify-content:space-between;align-items:center;gap:8px;">` +
+        `<span style="color:#ffd166;font-weight:bold;">24h Second Owner Pass Ready</span>` +
+        `<button id="cbs-start-coowner" style="padding:6px 10px;border-radius:6px;border:none;background:#ffd166;color:#111;font-weight:bold;cursor:pointer;">Start 24h Pass</button>` +
+        `</div>`;
+      const btn = document.getElementById("cbs-start-coowner");
+      if (btn) btn.onclick = () => window.CBS_COOWNER.startPass();
+    } else if (pass.status === "active") {
+      lastView = "active";
+      const left = formatLeft(pass.expiresAt - Date.now());
+      card.innerHTML =
+        `<div style="color:#00f5d4;font-weight:bold;">Second Owner Active — ${left} left (Base Rules in BR)</div>`;
+      if (isCoOwnerActive()) {
+        window.CBS_DEV.patchState({ lives: Infinity, runCash: 999999, dots: 999999 });
+      }
+    } else if (pass.status === "expired" && lastView !== "expired") {
+      lastView = "expired";
+      card.innerHTML =
+        `<div style="color:#94a3b8;font-weight:bold;">24h Second Owner Pass Used</div>`;
+    }
+  }, 500);
+})();
+
+const localCoOwnerScript = document.createElement("script");
+localCoOwnerScript.src = "./co-owner-key.js";
+localCoOwnerScript.onerror = () => {};
+document.body.appendChild(localCoOwnerScript);
+
 function loop() {
   update();
   draw();
