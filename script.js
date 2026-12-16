@@ -2121,21 +2121,31 @@ window.CBS_COOWNER_KEY = false;
   if (window.__CBS_COOWNER_RUNTIME__) return;
   window.__CBS_COOWNER_RUNTIME__ = true;
 
-  const PASS_KEY = "cbs_coowner_pass_v1";
+  const PASS_KEY = "cbs_coowner_pass_v2";
+  const REQ_KEY = "cbs_coowner_requests_v1";
   const DAY_MS = 24 * 60 * 60 * 1000;
 
-  function loadPass() {
+  function loadJson(key, fallback) {
     try {
-      const raw = localStorage.getItem(PASS_KEY);
+      const raw = localStorage.getItem(key);
       if (raw) return JSON.parse(raw);
     } catch (err) {}
-    return { status: "ready", expiresAt: 0 };
+    return fallback;
   }
 
-  function savePass(pass) {
+  function saveJson(key, val) {
     try {
-      localStorage.setItem(PASS_KEY, JSON.stringify(pass));
+      localStorage.setItem(key, JSON.stringify(val));
     } catch (err) {}
+  }
+
+  function makeApprovalCode(name) {
+    const clean = (name || "PLAYER").trim().toUpperCase().slice(0, 16);
+    let hash = 7319;
+    for (let i = 0; i < clean.length; i++) {
+      hash = (hash * 31 + clean.charCodeAt(i)) % 999999;
+    }
+    return `CO24-${clean}-${String(hash).padStart(6, "0")}`;
   }
 
   function formatLeft(ms) {
@@ -2146,44 +2156,86 @@ window.CBS_COOWNER_KEY = false;
     return `${h}:${m}:${s}`;
   }
 
+  function getPlayerTag() {
+    const inp = document.getElementById("menu-player-name");
+    return (inp?.value || "Player").trim().slice(0, 16) || "Player";
+  }
+
   function isCoOwnerActive() {
     if (window.CBS_COOWNER_KEY !== true || !window.CBS_DEV) return false;
     const st = window.CBS_DEV.getState();
     if (st.gameMode === "royale") return false;
-    const pass = loadPass();
+    const pass = loadJson(PASS_KEY, { status: "unrequested", expiresAt: 0 });
     return pass.status === "active" && Date.now() < pass.expiresAt;
   }
 
   window.CBS_COOWNER = {
-    getPass: loadPass,
+    getPass: () => loadJson(PASS_KEY, { status: "unrequested", expiresAt: 0 }),
+    getRequests: () => loadJson(REQ_KEY, []),
     isActive: isCoOwnerActive,
+    makeApprovalCode,
+    requestChance: () => {
+      const name = getPlayerTag();
+      saveJson(PASS_KEY, { status: "pending", player: name, expiresAt: 0 });
+      const list = loadJson(REQ_KEY, []).filter((r) => r.name !== name);
+      list.push({ name, status: "pending", requestedAt: Date.now() });
+      saveJson(REQ_KEY, list);
+    },
+    redeemCode: (codeInput) => {
+      const name = getPlayerTag();
+      const expected = makeApprovalCode(name);
+      if ((codeInput || "").trim().toUpperCase() === expected) {
+        saveJson(PASS_KEY, { status: "approved", player: name, expiresAt: 0 });
+        return true;
+      }
+      return false;
+    },
+    approvePlayer: (name) => {
+      const list = loadJson(REQ_KEY, []).filter((r) => r.name !== name);
+      saveJson(REQ_KEY, list);
+      const pass = loadJson(PASS_KEY, { status: "unrequested", expiresAt: 0 });
+      if (pass.player === name || name === getPlayerTag()) {
+        saveJson(PASS_KEY, { status: "approved", player: name, expiresAt: 0 });
+      }
+      return makeApprovalCode(name);
+    },
+    denyPlayer: (name) => {
+      const list = loadJson(REQ_KEY, []).filter((r) => r.name !== name);
+      saveJson(REQ_KEY, list);
+      const pass = loadJson(PASS_KEY, { status: "unrequested", expiresAt: 0 });
+      if (pass.player === name || name === getPlayerTag()) {
+        saveJson(PASS_KEY, { status: "denied", player: name, expiresAt: 0 });
+      }
+    },
     startPass: () => {
-      const pass = loadPass();
-      if (pass.status !== "ready") return pass;
-      const next = { status: "active", expiresAt: Date.now() + DAY_MS };
-      savePass(next);
+      const pass = loadJson(PASS_KEY, { status: "unrequested", expiresAt: 0 });
+      if (pass.status !== "approved") return pass;
+      const next = { status: "active", player: pass.player || getPlayerTag(), expiresAt: Date.now() + DAY_MS };
+      saveJson(PASS_KEY, next);
       return next;
     },
     resetPass: () => {
-      const next = { status: "ready", expiresAt: 0 };
-      savePass(next);
+      const next = { status: "unrequested", expiresAt: 0 };
+      saveJson(PASS_KEY, next);
       return next;
     },
     expireNow: () => {
       const next = { status: "expired", expiresAt: Date.now() - 1000 };
-      savePass(next);
+      saveJson(PASS_KEY, next);
       return next;
     }
   };
 
-  const card = document.createElement("div");
-  card.id = "cbs-coowner-card";
-  card.style.cssText =
-    "display:none;margin-top:12px;padding:10px 12px;border-radius:8px;" +
-    "background:#131824;border:1px solid #ffd166;color:#fff;font-size:12.5px;";
-
-  const menuBox = document.querySelector(".menu-box");
-  if (menuBox) menuBox.appendChild(card);
+  let card = document.getElementById("cbs-coowner-card");
+  if (!card) {
+    card = document.createElement("div");
+    card.id = "cbs-coowner-card";
+    card.style.cssText =
+      "display:none;margin-top:12px;padding:10px 12px;border-radius:8px;" +
+      "background:#131824;border:1px solid #ffd166;color:#fff;font-size:12.5px;";
+    const menuBox = document.querySelector(".menu-box");
+    if (menuBox) menuBox.appendChild(card);
+  }
 
   let lastView = "";
   setInterval(() => {
@@ -2192,19 +2244,43 @@ window.CBS_COOWNER_KEY = false;
       return;
     }
 
-    const pass = loadPass();
+    const pass = loadJson(PASS_KEY, { status: "unrequested", expiresAt: 0 });
     if (pass.status === "active" && Date.now() >= pass.expiresAt) {
       pass.status = "expired";
-      savePass(pass);
+      saveJson(PASS_KEY, pass);
     }
 
     card.style.display = "block";
-    if (pass.status === "ready" && lastView !== "ready") {
-      lastView = "ready";
+    if (pass.status === "unrequested" && lastView !== "unrequested") {
+      lastView = "unrequested";
       card.innerHTML =
         `<div style="display:flex;justify-content:space-between;align-items:center;gap:8px;">` +
-        `<span style="color:#ffd166;font-weight:bold;">24h Second Owner Pass Ready</span>` +
-        `<button id="cbs-start-coowner" style="padding:6px 10px;border-radius:6px;border:none;background:#ffd166;color:#111;font-weight:bold;cursor:pointer;">Start 24h Pass</button>` +
+        `<span style="color:#ffd166;font-weight:bold;">Co-Owner Chance Pass</span>` +
+        `<button id="cbs-req-coowner" style="padding:6px 10px;border-radius:6px;border:none;background:#ffd166;color:#111;font-weight:bold;cursor:pointer;">Request Owner Pick</button>` +
+        `</div>`;
+      const btn = document.getElementById("cbs-req-coowner");
+      if (btn) btn.onclick = () => window.CBS_COOWNER.requestChance();
+    } else if (pass.status === "pending" && lastView !== "pending") {
+      lastView = "pending";
+      card.innerHTML =
+        `<div style="color:#ffd166;font-weight:bold;margin-bottom:6px;">Waiting for owner approval (${pass.player || getPlayerTag()})</div>` +
+        `<div style="display:flex;gap:6px;">` +
+        `<input id="cbs-code-input" placeholder="Paste approval code" style="flex:1;padding:5px 8px;border-radius:5px;border:1px solid #45526e;background:#0d111a;color:#fff;font-size:12px;" />` +
+        `<button id="cbs-code-btn" style="padding:5px 9px;border-radius:5px;border:none;background:#00f5d4;color:#111;font-weight:bold;cursor:pointer;">Unlock</button>` +
+        `</div>`;
+      const btn = document.getElementById("cbs-code-btn");
+      if (btn) {
+        btn.onclick = () => {
+          const val = document.getElementById("cbs-code-input")?.value || "";
+          window.CBS_COOWNER.redeemCode(val);
+        };
+      }
+    } else if (pass.status === "approved" && lastView !== "approved") {
+      lastView = "approved";
+      card.innerHTML =
+        `<div style="display:flex;justify-content:space-between;align-items:center;gap:8px;">` +
+        `<span style="color:#00f5d4;font-weight:bold;">Approved! 24h Co-Owner Ready</span>` +
+        `<button id="cbs-start-coowner" style="padding:6px 10px;border-radius:6px;border:none;background:#00f5d4;color:#111;font-weight:bold;cursor:pointer;">Start 24h Pass</button>` +
         `</div>`;
       const btn = document.getElementById("cbs-start-coowner");
       if (btn) btn.onclick = () => window.CBS_COOWNER.startPass();
@@ -2216,6 +2292,15 @@ window.CBS_COOWNER_KEY = false;
       if (isCoOwnerActive()) {
         window.CBS_DEV.patchState({ lives: Infinity, runCash: 999999, dots: 999999 });
       }
+    } else if (pass.status === "denied" && lastView !== "denied") {
+      lastView = "denied";
+      card.innerHTML =
+        `<div style="display:flex;justify-content:space-between;align-items:center;gap:8px;">` +
+        `<span style="color:#ff4d6d;font-weight:bold;">Not chosen this time</span>` +
+        `<button id="cbs-retry-coowner" style="padding:5px 9px;border-radius:5px;border:1px solid #45526e;background:#232b3b;color:#fff;font-size:11.5px;cursor:pointer;">Try Again</button>` +
+        `</div>`;
+      const btn = document.getElementById("cbs-retry-coowner");
+      if (btn) btn.onclick = () => window.CBS_COOWNER.requestChance();
     } else if (pass.status === "expired" && lastView !== "expired") {
       lastView = "expired";
       card.innerHTML =
