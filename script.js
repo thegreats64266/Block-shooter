@@ -2314,6 +2314,147 @@ localCoOwnerScript.src = "./co-owner-key.js";
 localCoOwnerScript.onerror = () => {};
 document.body.appendChild(localCoOwnerScript);
 
+(() => {
+  if (window.__CBS_WAVE_BOUNTY__ || !window.CBS_DEV) return;
+  window.__CBS_WAVE_BOUNTY__ = true;
+
+  const api = window.CBS_DEV;
+  const BOUNTY_KEY = "cbs_daily_bounties_v1";
+  const today = new Date().toISOString().slice(0, 10);
+
+  const POOL = [
+    { id: "breaks", label: "Break 25 blocks", target: 25, rewardDots: 2 },
+    { id: "wave", label: "Reach Wave 3 (100 pts)", target: 100, rewardDots: 2 },
+    { id: "cash", label: "Earn $40 run cash", target: 40, rewardDots: 2 }
+  ];
+
+  function loadBounties() {
+    try {
+      const saved = JSON.parse(localStorage.getItem(BOUNTY_KEY) || "null");
+      if (saved && saved.date === today) return saved;
+    } catch (err) {}
+    return {
+      date: today,
+      progress: { breaks: 0, wave: 0, cash: 0 },
+      claimed: {}
+    };
+  }
+
+  function saveBounties(data) {
+    try {
+      localStorage.setItem(BOUNTY_KEY, JSON.stringify(data));
+    } catch (err) {}
+  }
+
+  const banner = document.createElement("div");
+  banner.style.cssText =
+    "display:none;position:fixed;top:84px;left:50%;transform:translateX(-50%);" +
+    "padding:10px 24px;border-radius:999px;background:rgba(16,21,31,0.92);" +
+    "border:2px solid #00f5d4;color:#ffd166;font:bold 20px sans-serif;" +
+    "letter-spacing:2px;pointer-events:none;z-index:9000;";
+  document.body.appendChild(banner);
+
+  const bountyBox = document.createElement("div");
+  bountyBox.style.cssText =
+    "display:none;position:fixed;top:64px;right:18px;width:210px;" +
+    "padding:8px 10px;border-radius:8px;background:rgba(16,21,31,0.88);" +
+    "border:1px solid #2e384f;color:#e2e8f0;font:11.5px sans-serif;" +
+    "pointer-events:none;z-index:8500;line-height:1.45;";
+  document.body.appendChild(bountyBox);
+
+  let bannerTimer = null;
+  function showBanner(text) {
+    banner.textContent = text;
+    banner.style.display = "block";
+    clearTimeout(bannerTimer);
+    bannerTimer = setTimeout(() => {
+      banner.style.display = "none";
+    }, 1700);
+  }
+
+  let shakeFrames = 0;
+  function triggerShake(frames = 9) {
+    shakeFrames = Math.max(shakeFrames, frames);
+  }
+
+  let lastWave = 1;
+  let prevScore = 0;
+  let prevCash = 0;
+  let prevBlocks = new Set();
+
+  setInterval(() => {
+    const st = api.getState();
+    const playing = !st.inMenu && !st.gameOver;
+    bountyBox.style.display = playing ? "block" : "none";
+
+    if (shakeFrames > 0) {
+      shakeFrames--;
+      const dx = (Math.random() - 0.5) * 9;
+      const dy = (Math.random() - 0.5) * 9;
+      document.body.style.transform = shakeFrames > 0 ? `translate(${dx}px, ${dy}px)` : "";
+    }
+
+    if (!playing) {
+      lastWave = 1;
+      prevScore = st.score || 0;
+      prevCash = st.runCash || 0;
+      prevBlocks = new Set();
+      return;
+    }
+
+    const wave = Math.floor((st.score || 0) / 50) + 1;
+    if (wave > lastWave) {
+      lastWave = wave;
+      if (st.gameMode !== "royale") {
+        api.patchState({ runCash: st.runCash + 10 });
+        showBanner(`WAVE ${wave}  +$10`);
+      } else {
+        showBanner(`WAVE ${wave}`);
+      }
+      triggerShake(10);
+    }
+
+    const data = loadBounties();
+    const currentBlocks = new Set(api.refs.blocks);
+    let brokenNow = 0;
+    prevBlocks.forEach((b) => {
+      if (!currentBlocks.has(b) && b.y < window.innerHeight / 0.72) {
+        brokenNow++;
+        if (b.type === "bomb") triggerShake(12);
+      }
+    });
+    prevBlocks = currentBlocks;
+
+    if (brokenNow > 0) data.progress.breaks += brokenNow;
+    if ((st.score || 0) > data.progress.wave) data.progress.wave = st.score || 0;
+    if ((st.runCash || 0) > prevCash) data.progress.cash += st.runCash - prevCash;
+
+    prevScore = st.score || 0;
+    prevCash = st.runCash || 0;
+
+    let bonusDots = 0;
+    for (const item of POOL) {
+      if (!data.claimed[item.id] && data.progress[item.id] >= item.target) {
+        data.claimed[item.id] = true;
+        bonusDots += item.rewardDots;
+        showBanner(`BOUNTY DONE  +${item.rewardDots} DOTS`);
+      }
+    }
+    if (bonusDots > 0) {
+      api.patchState({ dots: st.dots + bonusDots });
+    }
+    saveBounties(data);
+
+    bountyBox.innerHTML =
+      `<div style="color:#ffd166;font-weight:bold;margin-bottom:3px;">DAILY BOUNTIES</div>` +
+      POOL.map((item) => {
+        const val = Math.min(item.target, data.progress[item.id] || 0);
+        const done = data.claimed[item.id];
+        return `<div style="color:${done ? "#00f5d4" : "#cbd5e1"};">${done ? "[DONE]" : `${val}/${item.target}`} ${item.label}</div>`;
+      }).join("");
+  }, 120);
+})();
+
 function loop() {
   update();
   draw();
