@@ -2060,6 +2060,11 @@ window.CBS_DEV = {
   }, 1000 / 60);
 })();
 
+const localDlcScript = document.createElement("script");
+localDlcScript.src = "./dlc-key.js";
+localDlcScript.onerror = () => {};
+document.body.appendChild(localDlcScript);
+
 fetch("./dlc-key.txt")
   .then((res) => (res.ok ? res.text() : ""))
   .then((text) => {
@@ -2068,6 +2073,42 @@ fetch("./dlc-key.txt")
     }
   })
   .catch(() => {});
+
+(() => {
+  if (document.getElementById("cbs-dlc-badge")) return;
+
+  const badge = document.createElement("div");
+  badge.id = "cbs-dlc-badge";
+  badge.style.cssText =
+    "display:none;margin-bottom:12px;padding:7px 11px;border-radius:8px;" +
+    "font-size:12px;font-weight:bold;text-align:center;letter-spacing:0.5px;" +
+    "background:rgba(232,121,249,0.14);border:1px solid #e879f9;color:#f5d0fe;";
+
+  const menuTitle = document.querySelector(".menu-title");
+  if (menuTitle && menuTitle.parentNode) {
+    menuTitle.parentNode.insertBefore(badge, menuTitle.nextSibling);
+  }
+
+  setInterval(() => {
+    const owned = window.CBS_DLC_OWNED === true;
+    const themeBtn = document.getElementById("cbs-dlc-theme-btn");
+    const teamTrial = !owned && themeBtn && themeBtn.style.display !== "none";
+
+    if (owned) {
+      badge.style.display = "block";
+      badge.textContent = "NEON OVERDRIVE DLC ACTIVE (Base Rules in Battle Royale)";
+      badge.style.borderColor = "#e879f9";
+      badge.style.color = "#f5d0fe";
+    } else if (teamTrial) {
+      badge.style.display = "block";
+      badge.textContent = "TEAM TRIAL DLC ACTIVE (Until You Leave)";
+      badge.style.borderColor = "#38bdf8";
+      badge.style.color = "#bae6fd";
+    } else {
+      badge.style.display = "none";
+    }
+  }, 250);
+})();
 
 const localDevScript = document.createElement("script");
 localDevScript.src = "./dev-addon.js";
