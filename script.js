@@ -2060,10 +2060,14 @@ window.CBS_DEV = {
   }, 1000 / 60);
 })();
 
-const localDlcScript = document.createElement("script");
-localDlcScript.src = "./dlc-key.js";
-localDlcScript.onerror = () => {};
-document.body.appendChild(localDlcScript);
+fetch("./dlc-key.txt")
+  .then((res) => (res.ok ? res.text() : ""))
+  .then((text) => {
+    if (text.includes("CBS_DLC_OWNED = true")) {
+      window.CBS_DLC_OWNED = true;
+    }
+  })
+  .catch(() => {});
 
 const localDevScript = document.createElement("script");
 localDevScript.src = "./dev-addon.js";
