@@ -46,6 +46,17 @@ let sfxEnabled = true;
 let gameOver = false;
 let shopOpen = false;
 let spawnTimer = 0;
+let runStartBest = 0;
+let runBlocksDestroyed = 0;
+let runShotsFired = 0;
+let runShotsHit = 0;
+let runMaxCombo = 0;
+let runCashEarned = 0;
+let runDotsEarned = 0;
+let runGoldBroken = 0;
+let runArmorBroken = 0;
+let runBombBroken = 0;
+let runFrames = 0;
 
 let chColor = "#00f5d4";
 let chShape = "ring";
@@ -396,7 +407,13 @@ function devNuke() {
 
 function devOpenTree() {
   if (!dev.unlocked) return;
-  triggerGameOver();
+  gameOver = true;
+  shopOpen = false;
+  document.getElementById("run-shop").classList.remove("open");
+  document.getElementById("run-stats-screen").classList.remove("open");
+  renderSkillTree();
+  document.getElementById("skill-tree-screen").classList.add("open");
+  resetTreeView();
 }
 
 let audioCtx = null;
@@ -836,6 +853,7 @@ function returnToMenu() {
     mpChannel = null;
   }
   document.getElementById("run-shop").classList.remove("open");
+  document.getElementById("run-stats-screen").classList.remove("open");
   document.getElementById("skill-tree-screen").classList.remove("open");
   document.getElementById("match-result").classList.remove("open");
   document.getElementById("mp-board").classList.remove("open");
@@ -1146,6 +1164,10 @@ function renderSkillTree() {
 }
 
 function awardBlockDestroy(x, y, blockType) {
+  runBlocksDestroyed++;
+  if (blockType === "gold") runGoldBroken++;
+  if (blockType === "armor") runArmorBroken++;
+  if (blockType === "bomb") runBombBroken++;
   if (dev.unlocked) return;
   const mult = getComboMultiplier();
   const basePts = blockType === "armor" ? 2 : 1;
@@ -1155,7 +1177,9 @@ function awardBlockDestroy(x, y, blockType) {
   const prevDots = Math.floor(totalPoints / 10);
   score += ptsGain;
   if (score > highScore) highScore = score;
-  runCash += 1 + skillNodes.bounty.level + cashBonus;
+  const cashGain = 1 + skillNodes.bounty.level + cashBonus;
+  runCash += cashGain;
+  runCashEarned += cashGain;
   totalPoints += ptsGain;
   const newDots = Math.floor(totalPoints / 10);
 
@@ -1163,7 +1187,9 @@ function awardBlockDestroy(x, y, blockType) {
     popups.push({ x, y: y - 16, text: `+$${1 + skillNodes.bounty.level + cashBonus}`, life: 45 });
   }
   if (newDots > prevDots) {
-    dots += newDots - prevDots;
+    const dotsGained = newDots - prevDots;
+    dots += dotsGained;
+    runDotsEarned += dotsGained;
     playGameSfx("dot");
     popups.push({
       x,
@@ -1200,6 +1226,7 @@ function fireAtCrosshair() {
   let anyHit = false;
 
   for (let t = 0; t < targets.length; t++) {
+    runShotsFired++;
     const pt = targets[t];
     let hitIndex = -1;
     for (let i = blocks.length - 1; i >= 0; i--) {
@@ -1217,7 +1244,9 @@ function fireAtCrosshair() {
     const hit = hitIndex !== -1;
     if (hit) {
       anyHit = true;
+      runShotsHit++;
       combo += 1;
+      runMaxCombo = Math.max(runMaxCombo, combo);
       const targetBlock = blocks[hitIndex];
       targetBlock.hp = (targetBlock.hp || 1) - 1;
 
@@ -1273,16 +1302,48 @@ function fireAtCrosshair() {
   if (!anyHit) combo = 0;
 }
 
-function triggerGameOver() {
-  gameOver = true;
-  shopOpen = false;
-  document.getElementById("run-shop").classList.remove("open");
+function populateRunStats() {
+  document.getElementById("stat-score").textContent = score;
+  document.getElementById("stat-best").textContent = highScore;
+  document.getElementById("stat-time").textContent = formatTimer(runFrames);
+  document.getElementById("stat-dots").textContent = runDotsEarned;
+  document.getElementById("stat-blocks").textContent = runBlocksDestroyed;
+  document.getElementById("stat-accuracy").textContent = `${runShotsFired ? Math.round((runShotsHit / runShotsFired) * 100) : 0}%`;
+  document.getElementById("stat-shots").textContent = `${runShotsHit} / ${runShotsFired}`;
+  document.getElementById("stat-combo").textContent = runMaxCombo;
+  document.getElementById("stat-cash").textContent = `$${runCashEarned}`;
+  document.getElementById("stat-specials").textContent = `Gold ${runGoldBroken} / Armor ${runArmorBroken} / Bomb ${runBombBroken}`;
+  document.getElementById("stat-new-best").style.display = score > runStartBest ? "block" : "none";
+}
+
+function openSkillTreeFromStats() {
+  document.getElementById("run-stats-screen").classList.remove("open");
   renderSkillTree();
   document.getElementById("skill-tree-screen").classList.add("open");
   resetTreeView();
 }
 
+function triggerGameOver() {
+  gameOver = true;
+  shopOpen = false;
+  document.getElementById("run-shop").classList.remove("open");
+  document.getElementById("skill-tree-screen").classList.remove("open");
+  populateRunStats();
+  document.getElementById("run-stats-screen").classList.add("open");
+}
+
 function startNewRun() {
+  runStartBest = highScore;
+  runBlocksDestroyed = 0;
+  runShotsFired = 0;
+  runShotsHit = 0;
+  runMaxCombo = 0;
+  runCashEarned = 0;
+  runDotsEarned = 0;
+  runGoldBroken = 0;
+  runArmorBroken = 0;
+  runBombBroken = 0;
+  runFrames = 0;
   score = dev.unlocked ? 999999 : 0;
   combo = 0;
   matchTimer = MATCH_DURATION_FRAMES;
@@ -1305,6 +1366,7 @@ function startNewRun() {
   shots.length = 0;
   popups.length = 0;
   particles.length = 0;
+  document.getElementById("run-stats-screen").classList.remove("open");
   document.getElementById("skill-tree-screen").classList.remove("open");
 }
 
@@ -1359,6 +1421,16 @@ window.addEventListener("keydown", (e) => {
   if (inMenu) return;
 
   if (gameOver && !matchEnded) {
+    const statsOpen = document.getElementById("run-stats-screen").classList.contains("open");
+    if (statsOpen && (e.code === "Space" || e.code === "Enter")) {
+      e.preventDefault();
+      startNewRun();
+      return;
+    }
+    if (statsOpen && e.code === "KeyT") {
+      openSkillTreeFromStats();
+      return;
+    }
     if (e.code === "Equal" || e.code === "NumpadAdd") zoomTree(0.15);
     if (e.code === "Minus" || e.code === "NumpadSubtract") zoomTree(-0.15);
     if (e.code === "Space" || e.code === "Enter") {
@@ -1379,6 +1451,7 @@ window.addEventListener("keydown", (e) => {
 
 function update() {
   if (inMenu || shopOpen) return;
+  if (!gameOver) runFrames++;
 
   if (!Number.isFinite(crosshair.x)) crosshair.x = worldWidth / 2;
   if (!Number.isFinite(crosshair.y)) crosshair.y = worldHeight / 2;
