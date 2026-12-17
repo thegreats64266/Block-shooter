@@ -229,6 +229,30 @@
   </div>
 
   <!-- Fullscreen Post-Death Constellation Skill Tree -->
+  <div id="run-stats-screen">
+    <div class="stats-card">
+      <h2>RUN OVER</h2>
+      <p id="stat-new-best" class="stats-new-best" style="display:none;">NEW BEST!</p>
+      <div class="stats-grid">
+        <div class="stat-tile"><span class="stat-label">Run Score</span><strong id="stat-score">0</strong></div>
+        <div class="stat-tile"><span class="stat-label">Best Score</span><strong id="stat-best">0</strong></div>
+        <div class="stat-tile"><span class="stat-label">Time Survived</span><strong id="stat-time">00:00</strong></div>
+        <div class="stat-tile"><span class="stat-label">Dots Earned</span><strong id="stat-dots">0</strong></div>
+        <div class="stat-tile"><span class="stat-label">Blocks Destroyed</span><strong id="stat-blocks">0</strong></div>
+        <div class="stat-tile"><span class="stat-label">Accuracy</span><strong id="stat-accuracy">0%</strong></div>
+        <div class="stat-tile"><span class="stat-label">Shots Hit / Fired</span><strong id="stat-shots">0 / 0</strong></div>
+        <div class="stat-tile"><span class="stat-label">Best Combo</span><strong id="stat-combo">0</strong></div>
+        <div class="stat-tile"><span class="stat-label">Cash Earned</span><strong id="stat-cash">$0</strong></div>
+        <div class="stat-tile"><span class="stat-label">Specials Broken</span><strong id="stat-specials">Gold 0 / Armor 0 / Bomb 0</strong></div>
+      </div>
+      <div class="stats-actions">
+        <button class="play-again-btn" onclick="startNewRun()">Play Again</button>
+        <button class="zoom-btn" onclick="openSkillTreeFromStats()">Skill Tree</button>
+        <button class="zoom-btn" onclick="returnToMenu()">Main Menu</button>
+      </div>
+    </div>
+  </div>
+
   <div id="skill-tree-screen">
     <div class="tree-viewport" id="tree-viewport">
       <div id="tree-world">
